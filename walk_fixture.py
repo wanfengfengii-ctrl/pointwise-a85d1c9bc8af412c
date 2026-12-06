@@ -1,9 +1,8 @@
 """Local HTTP fixture for the gallery's dispatch and field counters."""
 import argparse
 import json
-import sqlite3
 import sys
-from contextlib import ExitStack, closing, contextmanager
+from contextlib import ExitStack, contextmanager
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,6 +10,11 @@ from urllib.parse import urlsplit
 
 from guide.contracts import GuideError
 from guide.http import GuideRequestHandler, initialize_database
+from guide.walk.field import (
+    install_field_wave,
+    read_field_wave,
+    record_field_move,
+)
 from tests.fixture import ROOT, ServerProcess
 
 
@@ -23,10 +27,18 @@ class DispatchHandler(GuideRequestHandler):
 
 
 class FieldHandler(DispatchHandler):
+    """The independent field counter: only the narrow-walk handover endpoints."""
+
     def _read_result(self, db, parts):
+        if len(parts) == 2 and parts[0] == 'field-waves':
+            return read_field_wave(db, parts[1])
         raise GuideError(404, 'endpoint_not_found')
 
     def _write_result(self, db, parts, body):
+        if parts == ['field-waves']:
+            return install_field_wave(db, body)
+        if parts == ['field-moves']:
+            return record_field_move(db, body)
         raise GuideError(404, 'endpoint_not_found')
 
 
@@ -35,8 +47,7 @@ def serve(args):
         initialize_database(args.db)
         handler = DispatchHandler
     else:
-        with closing(sqlite3.connect(args.db)) as db:
-            db.execute('PRAGMA user_version').fetchone()
+        initialize_database(args.db)
         handler = FieldHandler
     with ThreadingHTTPServer((args.host, args.port), handler) as server:
         server.database = args.db

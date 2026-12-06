@@ -24,6 +24,19 @@ from guide.sign.installs import InstallRequest, install_panel
 from guide.sign.panels import init_panel_schema, read_display
 from guide.sign.receipts import init_install_receipt_schema
 from guide.sign.reconcile import init_readiness_schema
+from guide.walk.dispatch import (
+    accept_move_report,
+    init_walk_schema,
+    issue_move_wave,
+    read_move_wave,
+    register_walk_pair,
+)
+from guide.walk.field import (
+    init_field_schema,
+    install_field_wave,
+    read_field_wave,
+    record_field_move,
+)
 
 
 @contextmanager
@@ -42,6 +55,7 @@ def initialize_database(database) -> None:
             init_map_schema, init_release_schema, init_install_receipt_schema, init_panel_schema,
             init_readiness_schema, init_session_schema, init_card_schema, init_issue_receipt_schema,
             init_departure_schema, init_stop_schema, init_closure_schema,
+            init_walk_schema, init_field_schema,
         ):
             initialize(db)
 
@@ -111,6 +125,16 @@ class GuideRequestHandler(BaseHTTPRequestHandler):
             check_fields(body, *fields)
             return operation(db, **body)
         match parts:
+            case ['walk-pairs']:
+                return register_walk_pair(db, body)
+            case ['move-waves']:
+                return issue_move_wave(db, body)
+            case ['move-reports']:
+                return accept_move_report(db, body)
+            case ['field-waves']:
+                return install_field_wave(db, body)
+            case ['field-moves']:
+                return record_field_move(db, body)
             case ['sessions', raw_id, 'stop']:
                 check_fields(body)
                 session_id = identifier(raw_id, 'session_id')
@@ -129,6 +153,10 @@ class GuideRequestHandler(BaseHTTPRequestHandler):
                 if display is None:
                     raise GuideError(404, 'display_not_found', venue_id=venue_id, panel=panel)
                 return display
+            case ['move-waves', raw_wave]:
+                return read_move_wave(db, raw_wave)
+            case ['field-waves', raw_wave]:
+                return read_field_wave(db, raw_wave)
             case [resource, raw_id] if resource in _GET:
                 operation, field = _GET[resource]
                 resource_id = identifier(raw_id, field, limit=85 if resource == 'cards' else 80)
@@ -145,6 +173,8 @@ class GuideRequestHandler(BaseHTTPRequestHandler):
             self._send(200, result if isinstance(result, dict) else asdict(result))
         except GuideError as error:
             self._send(error.status, {'error': error.code, **error.details})
+        except sqlite3.IntegrityError:
+            self._send(409, {'error': 'request_conflict'})
         except sqlite3.OperationalError as error:
             code = getattr(error, 'sqlite_errorcode', 0) & 255
             if code not in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}:

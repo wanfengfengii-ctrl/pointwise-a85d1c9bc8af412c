@@ -8,6 +8,7 @@ from guide.exit.receipts import (
     find_departure_request, save_first_departure,
 )
 from guide.exit.validation import require_card_for_session
+from guide.walk.dispatch import require_participant_arrival
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,7 @@ def register_departure(db: Connection, departure_id, session_id, card_id) -> Dep
             raise GuideError(409, 'request_conflict', departure_id=departure_id)
     else:
         card = require_card_for_session(db, session_id, card_id)
+        require_participant_arrival(db, session_id, card.card_id)
         receipt = find_departure_for_card(db, card.card_id)
         if receipt is None:
             receipt = save_first_departure(db, departure_id, card.session_id, card.card_id)
