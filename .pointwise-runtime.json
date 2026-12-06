@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "kind": "api",
+  "setup": [],
+  "start": ["python3", "-B", "walk_fixture.py", "--role", "dispatch", "--db", "guide.sqlite", "serve", "--host", "${POINTWISE_HOST}", "--port", "${POINTWISE_PORT}"],
+  "readiness_path": "/healthz",
+  "verify": ["python3", "-B", "check_project.py"],
+  "demo": ["python3", "-B", "demo.py"]
+}

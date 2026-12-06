@@ -1,0 +1,19 @@
+{
+  "map": {
+    "map_id": "narrow-map",
+    "venue_id": "narrow",
+    "panels": ["E", "S", "X", "Y"],
+    "halls": ["W"],
+    "links": [["E", "X"], ["S", "Y"], ["X", "Y"], ["Y", "X"], ["X", "W"], ["Y", "W"]],
+    "starts": ["E", "S"]
+  },
+  "release": {
+    "release_id": "narrow-blue",
+    "map_id": "narrow-map",
+    "color": "blue",
+    "hall": "W",
+    "arrows": {"E": "X", "S": "Y", "X": "W", "Y": "W"}
+  },
+  "conflict": [["E", "X", "Y", "W"], ["S", "Y", "X", "W"]],
+  "compatible": [["E", "X", "W"], ["S", "Y", "W"]]
+}
